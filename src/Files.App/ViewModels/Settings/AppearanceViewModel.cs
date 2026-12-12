@@ -436,6 +436,12 @@ namespace Files.App.ViewModels.Settings
 			}
 		}
 
+		public bool ExperimentalMotion
+		{
+			get => UserSettingsService.AppearanceSettingsService.ExperimentalMotion;
+			set => UserSettingsService.AppearanceSettingsService.ExperimentalMotion = value;
+		}
+
 		public bool ShowShelfPaneToggleButton
 		{
 			get => UserSettingsService.AppearanceSettingsService.ShowShelfPaneToggleButton;

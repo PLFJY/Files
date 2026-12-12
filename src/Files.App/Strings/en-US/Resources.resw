@@ -4327,6 +4327,10 @@
     <value>Show toolbar</value>
     <comment>Setting that controls if the toolbar is shown in the main view</comment>
   </data>
+  <data name="ExperimentalMotion" xml:space="preserve">
+    <value>Experimental motion</value>
+    <comment>Enables experimental navigation motion in the app.</comment>
+  </data>
   <data name="TabActions" xml:space="preserve">
     <value>Tab actions menu</value>
   </data>

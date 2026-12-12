@@ -166,6 +166,12 @@ namespace Files.App.Services.Settings
 			set => Set(value);
 		}
 
+		public bool ExperimentalMotion
+		{
+			get => Get(true);
+			set => Set(value);
+		}
+
 		/// <inheritdoc/>
 		public StatusCenterVisibility StatusCenterVisibility
 		{

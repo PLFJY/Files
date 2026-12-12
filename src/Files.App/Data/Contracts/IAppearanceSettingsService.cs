@@ -122,6 +122,8 @@ namespace Files.App.Data.Contracts
 		/// </summary>
 		bool ShowShelfPaneToggleButton { get; set; }
 
+		bool ExperimentalMotion { get; set; }
+
 
 		/// <summary>
 		/// Gets or sets a value indicating when to display the Status Center button.
