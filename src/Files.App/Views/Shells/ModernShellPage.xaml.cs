@@ -1,6 +1,7 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using Files.App.Helpers.UI.Motion;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -17,6 +18,7 @@ namespace Files.App.Views.Shells
 			=> ItemDisplayFrame;
 
 		private NavigationInteractionTracker _navigationInteractionTracker;
+		private int displayNavigationGeneration;
 
 		private NavigationParams? _NavParams;
 		public NavigationParams? NavParams
@@ -157,7 +159,15 @@ namespace Files.App.Views.Shells
 
 		private async void ItemDisplayFrame_Navigated(object sender, NavigationEventArgs e)
 		{
+			var generation = ++displayNavigationGeneration;
 			ContentPage = await GetContentOrNullAsync();
+			if (generation == displayNavigationGeneration)
+			{
+				if (ItemDisplayFrame.Content is HomePage or SettingsPage or ReleaseNotesPage)
+					FluentMotion.FadeContent(ItemDisplayFrame, 167, horizontalOffset: 6f);
+				else
+					FluentMotion.Cancel(ItemDisplayFrame);
+			}
 
 			ToolbarViewModel.UpdateAdditionalActions();
 			if (ItemDisplayFrame.CurrentSourcePageType == typeof(DetailsLayoutPage) ||
