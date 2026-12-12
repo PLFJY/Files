@@ -1510,6 +1510,28 @@ namespace Files.App.ViewModels
 			}
 		}
 
+		private async Task ApplyGenericFolderIconFallbackAsync(IEnumerable<ListedItem> items)
+		{
+			var folders = items.Where(item => item.IsFolder && !item.IsLibrary && !item.IsArchive && !item.IsShortcut && item.FileImage is null).ToArray();
+			if (folders.Length == 0)
+				return;
+
+			var iconSize = GetPreloadIconSize();
+			await iconCacheService.GetIconAsync(null, null, true, iconSize);
+			await dispatcherQueue.EnqueueOrInvokeAsync(async () =>
+			{
+				var image = await iconCacheService.GetIconImageAsync(null, null, true, iconSize);
+				if (image is null)
+					return;
+
+				foreach (var item in folders)
+				{
+					if (item.FileImage is null)
+						item.FileImage = image;
+				}
+			});
+		}
+
 		private uint GetPreloadIconSize()
 			=> LayoutSizeKindHelper.GetIconSize(folderSettings.LayoutMode);
 
@@ -1577,6 +1599,10 @@ namespace Files.App.ViewModels
 
 				cancellationToken.ThrowIfCancellationRequested();
 			}
+
+			if (item.IsFolder && item.FileImage is not null && result is not null &&
+				item.PreloadedIconData is { } preloadedIcon && result.AsSpan().SequenceEqual(preloadedIcon))
+				result = null;
 
 			// Get icon overlay
 			var iconOverlay = await FileThumbnailHelper.GetIconOverlayAsync(item.ItemPath, thumbnailSize, true);
@@ -2679,6 +2705,7 @@ namespace Files.App.ViewModels
 					{
 						List<ListedItem> fileList = await Win32StorageEnumerator.ListEntries(path, hFile, findData, cancellationToken, -1, GetPreloadIconSize(), isGitRepo, intermediateAction: async (intermediateList) =>
 						{
+							await ApplyGenericFolderIconFallbackAsync(intermediateList);
 							filesAndFolders.AddRange(intermediateList);
 
 							// The stable sort lands new items in final position without reordering visible ones; capped for huge listings
@@ -2688,6 +2715,7 @@ namespace Files.App.ViewModels
 							await ApplyFilesAndFoldersChangesAsync();
 						});
 
+						await ApplyGenericFolderIconFallbackAsync(fileList);
 						filesAndFolders.AddRange(fileList);
 
 						await OrderFilesAndFoldersAsync();
@@ -2748,6 +2776,7 @@ namespace Files.App.ViewModels
 						GetPreloadIconSize(),
 						async (intermediateList) =>
 						{
+							await ApplyGenericFolderIconFallbackAsync(intermediateList);
 							filesAndFolders.AddRange(intermediateList);
 
 							// The stable sort lands new items in final position without reordering visible ones; capped for huge listings
@@ -2757,6 +2786,7 @@ namespace Files.App.ViewModels
 							await ApplyFilesAndFoldersChangesAsync();
 						});
 
+					await ApplyGenericFolderIconFallbackAsync(finalList);
 					filesAndFolders.AddRange(finalList);
 
 					await OrderFilesAndFoldersAsync();
@@ -3927,8 +3957,10 @@ namespace Files.App.ViewModels
 		private async Task PreloadIconsAsync(IEnumerable<ListedItem> items)
 		{
 			var iconSize = GetPreloadIconSize();
-			foreach (var item in items)
+			var itemList = items as IReadOnlyCollection<ListedItem> ?? items.ToArray();
+			foreach (var item in itemList)
 				item.PreloadedIconData ??= await iconCacheService.GetIconAsync(item.ItemPath, item.IsFolder ? null : item.FileExtension, item.IsFolder, iconSize);
+			await ApplyGenericFolderIconFallbackAsync(itemList);
 		}
 
 		public void CancelSearch()

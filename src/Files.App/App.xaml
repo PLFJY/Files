@@ -7,8 +7,6 @@
 
 	<Application.Resources>
 		<ResourceDictionary>
-			<SvgImageSource x:Key="GenericFolderIconSource" UriSource="ms-appx:///Assets/FolderIcon2.svg" />
-
 			<x:Boolean x:Key="App.ScrollInertiaEnabled">True</x:Boolean>
 
 			<!--  Fix caption buttons background  -->

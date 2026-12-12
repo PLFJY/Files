@@ -388,14 +388,12 @@
 											Opacity="{x:Bind Opacity, Mode=OneWay}"
 											TabFocusNavigation="Local"
 											Tag="ItemImage">
+											<Viewbox x:Name="GenericFolderIconFallback" x:Load="{x:Bind ShowFolderIconFallback, Mode=OneWay}">
+												<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.Folder}" />
+											</Viewbox>
 											<Viewbox x:Name="GenericFileIconFallback" x:Load="{x:Bind ShowFileIconFallback, Mode=OneWay}">
 												<controls:ThemedIcon Style="{StaticResource App.ThemedIcons.File}" />
 											</Viewbox>
-											<Image
-												x:Name="GenericFolderIconFallback"
-												x:Load="{x:Bind ShowFolderIconFallback, Mode=OneWay}"
-												Source="{StaticResource GenericFolderIconSource}"
-												Stretch="Uniform" />
 											<ContentPresenter
 												x:Name="PicturePresenter"
 												Margin="2"

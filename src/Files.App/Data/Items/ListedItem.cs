@@ -81,9 +81,9 @@ namespace Files.App.Utils
 			set => SetProperty(ref loadFileIcon, value);
 		}
 
-		public bool ShowFolderIconFallback => IsFolder && !IsLibrary && !IsArchive && !IsShortcut && FileImage is null;
-
 		public bool ShowFileIconFallback => PrimaryItemAttribute == StorageItemTypes.File && !IsShortcut && !IsArchive && FileImage is null;
+
+		public bool ShowFolderIconFallback => IsFolder && !IsLibrary && !IsArchive && !IsShortcut && FileImage is null;
 
 		private bool loadCustomIcon;
 		public bool LoadCustomIcon
@@ -195,8 +195,8 @@ namespace Files.App.Utils
 					if (value is BitmapImage)
 						LoadFileIcon = true;
 
-					OnPropertyChanged(nameof(ShowFolderIconFallback));
 					OnPropertyChanged(nameof(ShowFileIconFallback));
+					OnPropertyChanged(nameof(ShowFolderIconFallback));
 				}
 			}
 		}

@@ -1,9 +1,11 @@
 // Copyright (c) Files Community
 // SPDX-License-Identifier: MPL-2.0
 
+using Files.App.Data.Contracts;
+using Files.App.Utils.Storage;
+using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Media.Imaging;
-using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -15,6 +17,16 @@ namespace Files.App.Services
 	{
 		private readonly ConcurrentDictionary<string, byte[]?> _cache = new();
 		private readonly ConcurrentDictionary<string, BitmapImage> _imageCache = new();
+		private static readonly string genericFolderProbePath = Path.Combine(Path.GetPathRoot(Environment.SystemDirectory)!, "x46696c6573");
+		private readonly IAppThemeModeService appThemeModeService = Ioc.Default.GetRequiredService<IAppThemeModeService>();
+
+		public IconCacheService()
+		{
+			appThemeModeService.AppThemeModeChanged += AppThemeModeService_AppThemeModeChanged;
+		}
+
+		private void AppThemeModeService_AppThemeModeChanged(object? sender, EventArgs e)
+			=> Clear();
 
 		public async Task<byte[]?> GetIconAsync(string? itemPath, string? extension, bool isFolder, uint size)
 		{
@@ -28,8 +40,15 @@ namespace Files.App.Services
 			byte[]? icon;
 			try
 			{
-				var buffer = await Server.IconService.GetGenericIconAsync(extension ?? string.Empty, isFolder, pixels);
-				icon = buffer.Length == 0 ? null : buffer.ToArray();
+				if (isFolder)
+				{
+					icon = await FileThumbnailHelper.GetIconAsync(genericFolderProbePath, size, true, IconOptions.ReturnIconOnly);
+				}
+				else
+				{
+					var buffer = await Server.IconService.GetGenericIconAsync(extension ?? string.Empty, false, pixels);
+					icon = buffer.Length == 0 ? null : buffer.ToArray();
+				}
 			}
 			catch (COMException ex)
 			{
