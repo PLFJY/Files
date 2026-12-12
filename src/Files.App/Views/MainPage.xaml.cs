@@ -4,6 +4,7 @@
 using CommunityToolkit.WinUI;
 using Files.App.Actions;
 using Files.App.Controls;
+using Files.App.Helpers.UI.Motion;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Input;
@@ -43,6 +44,7 @@ namespace Files.App.Views
 
 		private readonly Dictionary<TabBarItem, double> _sidebarScrollByTab = new();
 		private TabBarItem? _previousSidebarTab;
+		private int _tabMotionGeneration;
 
 		[DynamicWindowsRuntimeCast(typeof(MenuFlyout))]
 		public MainPage()
@@ -520,7 +522,26 @@ namespace Files.App.Views
 					infoPaneViewModel.UnloadPreview();
 			}
 			else if (e.PropertyName == nameof(ViewModel.SelectedTabItem))
+			{
 				HandleSidebarTabChange();
+				AnimateSelectedTabContent();
+			}
+		}
+
+		private void AnimateSelectedTabContent()
+		{
+			var generation = ++_tabMotionGeneration;
+			var selectedTab = ViewModel.SelectedTabItem;
+			if (selectedTab is null || !FluentMotion.IsEnabled)
+				return;
+
+			DispatcherQueue.TryEnqueue(() =>
+			{
+				if (generation == _tabMotionGeneration &&
+					ReferenceEquals(ViewModel.SelectedTabItem, selectedTab) &&
+					ReferenceEquals(PageContent.Content, selectedTab.ContentFrame))
+					FluentMotion.FadeContent(PageContent, 120);
+			});
 		}
 
 		private void HandleSidebarTabChange()
