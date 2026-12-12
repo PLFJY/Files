@@ -73,6 +73,7 @@ namespace Files.App.Views.Layouts
 		private bool isDisposed;
 		private ShellViewModel? motionShellViewModel;
 		private bool motionPending;
+		private bool motionWaitingForContent;
 		private int navigationFeedbackGeneration;
 
 		protected bool isDraggingSelectionRectangle;
@@ -592,7 +593,10 @@ namespace Files.App.Views.Layouts
 					folderSettings.DirectoryGroupOption = GroupOption.None;
 
 				if (!args.IsLayoutSwitch || previousDir != workingDir)
+				{
+					motionWaitingForContent = motionPending;
 					shellViewModel.RefreshItems(previousDir, SetSelectedItemsOnNavigation);
+				}
 				else
 					parentShellPage.ToolbarViewModel.CanGoForward = false;
 			}
@@ -667,6 +671,7 @@ namespace Files.App.Views.Layouts
 			EndNavigationMotion();
 			motionShellViewModel = shellViewModel;
 			motionPending = true;
+			motionWaitingForContent = false;
 			shellViewModel.FilesAndFolders.CollectionChanged += FilesAndFolders_CollectionChanged;
 			shellViewModel.ItemLoadStatusChanged += MotionShellViewModel_ItemLoadStatusChanged;
 		}
@@ -681,21 +686,22 @@ namespace Files.App.Views.Layouts
 
 			motionShellViewModel = null;
 			motionPending = false;
+			motionWaitingForContent = false;
 		}
 
 		private void FilesAndFolders_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
 		{
-			if (!motionPending || motionShellViewModel?.FilesAndFolders.Count == 0)
+			if (!motionPending || !motionWaitingForContent || motionShellViewModel?.FilesAndFolders.Count == 0)
 				return;
 
-			DispatcherQueue.TryEnqueue(PlayNavigationMotion);
+			DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, PlayNavigationMotion);
 		}
 
 		private void MotionShellViewModel_ItemLoadStatusChanged(object? sender, ItemLoadStatusChangedEventArgs e)
 		{
-			if (motionPending && e.Status == ItemLoadStatusChangedEventArgs.ItemLoadStatus.Complete &&
+			if (motionPending && motionWaitingForContent && e.Status == ItemLoadStatusChangedEventArgs.ItemLoadStatus.Complete &&
 				motionShellViewModel?.FilesAndFolders.Count == 0)
-				DispatcherQueue.TryEnqueue(PlayNavigationMotion);
+				DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, PlayNavigationMotion);
 		}
 
 		private void PlayNavigationMotion()
@@ -707,6 +713,25 @@ namespace Files.App.Views.Layouts
 			EndNavigationMotion();
 			if (ParentShellPageInstance is BaseShellPage baseShellPage)
 				baseShellPage.EndNavigationFeedback(navigationFeedbackGeneration);
+
+			if (!FluentMotion.IsEnabled)
+				return;
+
+			var (firstIndex, lastIndex) = GetVisibleIndexRange();
+			if (firstIndex < 0 || lastIndex < firstIndex)
+				return;
+
+			var lastAnimatedIndex = Math.Min(lastIndex, firstIndex + FluentMotion.DirectoryItemRevealMaxCount - 1);
+			for (var index = firstIndex; index <= lastAnimatedIndex; index++)
+			{
+				if (ItemsControl.ContainerFromIndex(index) is SelectorItem container &&
+					ItemsControl.ItemFromContainer(container) is ListedItem &&
+					container.ContentTemplateRoot is FrameworkElement itemContent)
+					FluentMotion.FadeContent(
+						itemContent,
+						FluentMotion.DirectoryItemRevealDurationMilliseconds,
+						FluentMotion.DirectoryItemRevealStartOpacity);
+			}
 		}
 
 		private void OnContextRequestedForPlacement(UIElement sender, ContextRequestedEventArgs e)
