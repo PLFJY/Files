@@ -25,6 +25,7 @@ namespace Files.App.Utils.Storage
 			CancellationToken cancellationToken,
 			int countLimit,
 			uint iconSize,
+			bool? isGitRepo,
 			Func<List<ListedItem>, Task> intermediateAction
 		)
 		{
@@ -42,7 +43,7 @@ namespace Files.App.Utils.Storage
 			bool showDotFiles = userSettingsService.FoldersSettingsService.ShowDotFiles;
 			bool areAlternateStreamsVisible = userSettingsService.FoldersSettingsService.AreAlternateStreamsVisible;
 
-			var isGitRepo = GitHelpers.IsRepositoryEx(path, out var repoPath) && !string.IsNullOrEmpty(await GitHelpers.GetRepositoryHeadName(repoPath));
+			var isGitRepository = isGitRepo ?? (GitHelpers.IsRepositoryEx(path, out var repoPath) && !string.IsNullOrEmpty(await GitHelpers.GetRepositoryHeadName(repoPath)));
 			var rawHandle = hFile.DangerousGetHandle();
 
 			try
@@ -59,7 +60,7 @@ namespace Files.App.Utils.Storage
 					{
 						if (((FileAttributes)findData.dwFileAttributes & FileAttributes.Directory) != FileAttributes.Directory)
 						{
-							var file = await GetFile(findData, path, isGitRepo, cancellationToken);
+							var file = await GetFile(findData, path, isGitRepository, cancellationToken);
 							if (file is not null)
 							{
 								var filePath = file.ItemPath!;
@@ -75,7 +76,7 @@ namespace Files.App.Utils.Storage
 						{
 							if (findData.cFileName != "." && findData.cFileName != "..")
 							{
-								var folder = await GetFolder(findData, path, isGitRepo, cancellationToken);
+								var folder = await GetFolder(findData, path, isGitRepository, cancellationToken);
 								if (folder is not null)
 								{
 									var folderPath = folder.ItemPath!;

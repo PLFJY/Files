@@ -2469,6 +2469,9 @@ namespace Files.App.ViewModels
 		{
 			var workingDirectory = WorkingDirectory
 				?? throw new InvalidOperationException("The working directory has not been initialized.");
+			bool? isGitRepo = library is null && string.Equals(path, workingDirectory, StringComparison.OrdinalIgnoreCase)
+				? IsValidGitDirectory
+				: null;
 			enumeratedCloudSyncStatus = null;
 
 			// Flag to use FindFirstFileExFromApp or StorageFolder enumeration - Use storage folder for Box Drive (#4629)
@@ -2674,7 +2677,7 @@ namespace Files.App.ViewModels
 				{
 					await Task.Run(async () =>
 					{
-						List<ListedItem> fileList = await Win32StorageEnumerator.ListEntries(path, hFile, findData, cancellationToken, -1, GetPreloadIconSize(), intermediateAction: async (intermediateList) =>
+						List<ListedItem> fileList = await Win32StorageEnumerator.ListEntries(path, hFile, findData, cancellationToken, -1, GetPreloadIconSize(), isGitRepo, intermediateAction: async (intermediateList) =>
 						{
 							filesAndFolders.AddRange(intermediateList);
 
