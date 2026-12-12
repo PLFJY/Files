@@ -1,6 +1,7 @@
 // Copyright (c) Files Community
 // Licensed under the MIT License.
 
+using Files.App.Helpers.UI.Motion;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -19,6 +20,9 @@ namespace Files.App.Views.Shells
 	public abstract class BaseShellPage : Page, IShellPage, INotifyPropertyChanged
 	{
 		private DispatcherQueueTimer? _updateDateDisplayTimer;
+		private DispatcherQueueTimer? navigationFeedbackTimer;
+		private int navigationFeedbackGeneration;
+		private bool isNavigationFeedbackVisible;
 
 		private DateTimeFormats _lastDateTimeFormats;
 
@@ -126,6 +130,9 @@ namespace Files.App.Views.Shells
 			CurrentPageType != typeof(ReleaseNotesPage) &&
 			CurrentPageType != typeof(SettingsPage) &&
 			(PaneHolder is null || !PaneHolder.IsMultiPaneActive || Equals(PaneHolder.ActivePane, this));
+
+		public bool IsNavigationFeedbackVisible
+			=> isNavigationFeedbackVisible;
 
 		protected TabBarItemParameter? _TabItemArguments;
 		public TabBarItemParameter? TabBarItemParameter
@@ -245,6 +252,50 @@ namespace Files.App.Views.Shells
 		protected void NotifyPropertyChanged([CallerMemberName] string propertyName = "")
 		{
 			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+		}
+
+		internal int BeginNavigationFeedback()
+		{
+			var generation = ++navigationFeedbackGeneration;
+			navigationFeedbackTimer?.Stop();
+			SetNavigationFeedbackVisible(false);
+
+			if (!FluentMotion.IsEnabled)
+				return generation;
+
+			navigationFeedbackTimer ??= DispatcherQueue.CreateTimer();
+			navigationFeedbackTimer.Interval = TimeSpan.FromMilliseconds(120);
+			navigationFeedbackTimer.IsRepeating = false;
+			navigationFeedbackTimer.Tick -= NavigationFeedbackTimer_Tick;
+			navigationFeedbackTimer.Tick += NavigationFeedbackTimer_Tick;
+			navigationFeedbackTimer.Start();
+
+			return generation;
+		}
+
+		internal void EndNavigationFeedback(int generation)
+		{
+			if (generation != navigationFeedbackGeneration)
+				return;
+
+			navigationFeedbackTimer?.Stop();
+			SetNavigationFeedbackVisible(false);
+		}
+
+		private void NavigationFeedbackTimer_Tick(DispatcherQueueTimer sender, object args)
+		{
+			sender.Stop();
+			if (FluentMotion.IsEnabled)
+				SetNavigationFeedbackVisible(true);
+		}
+
+		private void SetNavigationFeedbackVisible(bool value)
+		{
+			if (isNavigationFeedbackVisible == value)
+				return;
+
+			isNavigationFeedbackVisible = value;
+			NotifyPropertyChanged(nameof(IsNavigationFeedbackVisible));
 		}
 
 		private void PaneHolder_PropertyChanged(object? sender, PropertyChangedEventArgs e)

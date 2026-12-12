@@ -73,6 +73,7 @@ namespace Files.App.Views.Layouts
 		private bool isDisposed;
 		private ShellViewModel? motionShellViewModel;
 		private bool motionPending;
+		private int navigationFeedbackGeneration;
 
 		protected bool isDraggingSelectionRectangle;
 
@@ -551,6 +552,13 @@ namespace Files.App.Views.Layouts
 			{
 				var navigationPath = args.NavPathParam;
 				var previousDir = shellViewModel.WorkingDirectory;
+				if (!args.IsLayoutSwitch && previousDir != navigationPath && FluentMotion.IsEnabled)
+				{
+					BeginNavigationMotion(shellViewModel);
+					if (parentShellPage is BaseShellPage baseShellPage)
+						navigationFeedbackGeneration = baseShellPage.BeginNavigationFeedback();
+				}
+
 				await shellViewModel.SetWorkingDirectoryAsync(navigationPath);
 
 				// Read ahead so the sort and group menus can offer the columns of the folder
@@ -582,9 +590,6 @@ namespace Files.App.Views.Layouts
 				if (folderSettings.DirectoryGroupOption == GroupOption.FolderPath &&
 					!parentShellPage.InstanceViewModel.IsPageTypeLibrary)
 					folderSettings.DirectoryGroupOption = GroupOption.None;
-
-				if (!args.IsLayoutSwitch && previousDir != workingDir && FluentMotion.IsEnabled)
-					BeginNavigationMotion(shellViewModel);
 
 				if (!args.IsLayoutSwitch || previousDir != workingDir)
 					shellViewModel.RefreshItems(previousDir, SetSelectedItemsOnNavigation);
@@ -651,6 +656,8 @@ namespace Files.App.Views.Layouts
 		protected override void OnNavigatedFrom(NavigationEventArgs e)
 		{
 			EndNavigationMotion();
+			if (ParentShellPageInstance is BaseShellPage baseShellPage)
+				baseShellPage.EndNavigationFeedback(navigationFeedbackGeneration);
 			FluentMotion.Cancel(this);
 			base.OnNavigatedFrom(e);
 		}
@@ -698,10 +705,8 @@ namespace Files.App.Views.Layouts
 
 			motionPending = false;
 			EndNavigationMotion();
-			FluentMotion.FadeContent(
-				this,
-				FluentMotion.DirectoryNavigationDurationMilliseconds,
-				horizontalOffset: FluentMotion.DirectoryNavigationOffset);
+			if (ParentShellPageInstance is BaseShellPage baseShellPage)
+				baseShellPage.EndNavigationFeedback(navigationFeedbackGeneration);
 		}
 
 		private void OnContextRequestedForPlacement(UIElement sender, ContextRequestedEventArgs e)
