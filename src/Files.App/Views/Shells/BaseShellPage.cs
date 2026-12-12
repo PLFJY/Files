@@ -22,6 +22,8 @@ namespace Files.App.Views.Shells
 		private DispatcherQueueTimer? _updateDateDisplayTimer;
 		private DispatcherQueueTimer? navigationFeedbackTimer;
 		private int navigationFeedbackGeneration;
+		private string? navigationFeedbackPath;
+		private bool navigationFeedbackPending;
 		private bool isNavigationFeedbackVisible;
 
 		private DateTimeFormats _lastDateTimeFormats;
@@ -67,6 +69,8 @@ namespace Files.App.Views.Shells
 		public AppModel AppModel => App.AppModel;
 
 		protected abstract Frame ItemDisplay { get; }
+
+		protected virtual BaseShellPage NavigationFeedbackHost => this;
 
 		public virtual bool CanNavigateForward => ItemDisplay.CanGoForward;
 
@@ -133,6 +137,9 @@ namespace Files.App.Views.Shells
 
 		public bool IsNavigationFeedbackVisible
 			=> isNavigationFeedbackVisible;
+
+		internal int NavigationFeedbackGeneration
+			=> NavigationFeedbackHost.navigationFeedbackGeneration;
 
 		protected TabBarItemParameter? _TabItemArguments;
 		public TabBarItemParameter? TabBarItemParameter
@@ -254,17 +261,34 @@ namespace Files.App.Views.Shells
 			PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 		}
 
-		internal int BeginNavigationFeedback()
+		internal int BeginNavigationFeedbackForPath(string? path)
+		{
+			if (!FluentMotion.IsEnabled || string.IsNullOrWhiteSpace(path) ||
+				path is "Home" or "Settings" or "ReleaseNotes" || path.StartsWith("tag:", StringComparison.OrdinalIgnoreCase))
+				return 0;
+
+			var currentPath = ShellViewModel?.WorkingDirectory;
+			if (string.Equals(path.TrimEnd('\\', '/'), currentPath?.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+				return 0;
+
+			var host = NavigationFeedbackHost;
+			var normalizedPath = path.TrimEnd('\\', '/');
+			if (host.navigationFeedbackPending && string.Equals(normalizedPath, host.navigationFeedbackPath, StringComparison.OrdinalIgnoreCase))
+				return 0;
+
+			return host.BeginNavigationFeedbackCore(normalizedPath);
+		}
+
+		private int BeginNavigationFeedbackCore(string path)
 		{
 			var generation = ++navigationFeedbackGeneration;
+			navigationFeedbackPath = path;
+			navigationFeedbackPending = true;
 			navigationFeedbackTimer?.Stop();
 			SetNavigationFeedbackVisible(false);
 
-			if (!FluentMotion.IsEnabled)
-				return generation;
-
 			navigationFeedbackTimer ??= DispatcherQueue.CreateTimer();
-			navigationFeedbackTimer.Interval = TimeSpan.FromMilliseconds(120);
+			navigationFeedbackTimer.Interval = TimeSpan.FromMilliseconds(100);
 			navigationFeedbackTimer.IsRepeating = false;
 			navigationFeedbackTimer.Tick -= NavigationFeedbackTimer_Tick;
 			navigationFeedbackTimer.Tick += NavigationFeedbackTimer_Tick;
@@ -274,11 +298,19 @@ namespace Files.App.Views.Shells
 		}
 
 		internal void EndNavigationFeedback(int generation)
+			=> NavigationFeedbackHost.EndNavigationFeedbackCore(generation);
+
+		private void EndNavigationFeedbackCore(int generation)
 		{
+			if (generation == 0)
+				return;
+
 			if (generation != navigationFeedbackGeneration)
 				return;
 
 			navigationFeedbackTimer?.Stop();
+			navigationFeedbackPending = false;
+			navigationFeedbackPath = null;
 			SetNavigationFeedbackVisible(false);
 		}
 
@@ -945,6 +977,9 @@ namespace Files.App.Views.Shells
 		private void HandleBackForwardRequest(PageStackEntry pageContent)
 		{
 			var incomingPageNavPath = pageContent.Parameter as NavigationArguments;
+			BeginNavigationFeedbackForPath(incomingPageNavPath?.IsSearchResultPage == true
+				? incomingPageNavPath.SearchPathParam
+				: incomingPageNavPath?.NavPathParam);
 			if (incomingPageNavPath is not null)
 				incomingPageNavPath.IsLayoutSwitch = false;
 
@@ -992,6 +1027,8 @@ namespace Files.App.Views.Shells
 		{
 			if (isDisposed)
 				return;
+
+			EndNavigationFeedback(NavigationFeedbackGeneration);
 
 			isDisposed = true;
 			cancellationTokenSource.Cancel();

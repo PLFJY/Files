@@ -105,12 +105,8 @@ namespace Files.App.Views.Shells
 
 		protected override void ShellPage_NavigationRequested(object sender, PathNavigationEventArgs e)
 		{
-			ItemDisplayFrame.Navigate(InstanceViewModel.FolderSettings.GetLayoutType(e.ItemPath), new NavigationArguments()
-			{
-				NavPathParam = e.ItemPath,
-				AssociatedTabInstance = this
-			},
-			new SuppressNavigationTransitionInfo());
+			if (e.ItemPath is { } path)
+				NavigateToPath(path, null);
 		}
 
 		protected override void OnNavigationParamsChanged()
@@ -266,14 +262,7 @@ namespace Files.App.Views.Shells
 					parentDirectoryOfPath += '\\';
 
 				SelectSidebarItemFromPath();
-				ItemDisplayFrame.Navigate(
-					InstanceViewModel.FolderSettings.GetLayoutType(parentDirectoryOfPath),
-					new NavigationArguments()
-					{
-						NavPathParam = parentDirectoryOfPath,
-						AssociatedTabInstance = this
-					},
-					new SuppressNavigationTransitionInfo());
+				NavigateToPath(parentDirectoryOfPath, null);
 			}
 		}
 
@@ -331,19 +320,8 @@ namespace Files.App.Views.Shells
 		public override void NavigateToPath(string? navigationPath, Type? sourcePageType, NavigationArguments? navArgs = null)
 		{
 			var shellViewModel = ShellViewModel!;
-			shellViewModel.FilesAndFoldersFilter = null;
 
-			if (sourcePageType is null && !string.IsNullOrEmpty(navigationPath))
-				sourcePageType = InstanceViewModel.FolderSettings.GetLayoutType(navigationPath);
-
-			if (navArgs is not null && navArgs.AssociatedTabInstance is not null)
-			{
-				ItemDisplayFrame.Navigate(
-					sourcePageType,
-					navArgs,
-					new SuppressNavigationTransitionInfo());
-			}
-			else
+			if (navArgs is null || navArgs.AssociatedTabInstance is null)
 			{
 				if ((string.IsNullOrEmpty(navigationPath) ||
 					string.IsNullOrEmpty(shellViewModel.WorkingDirectory) ||
@@ -362,15 +340,31 @@ namespace Files.App.Views.Shells
 
 				if (string.IsNullOrEmpty(navigationPath))
 					return;
+			}
 
-				ItemDisplayFrame.Navigate(
-					sourcePageType,
-					new NavigationArguments()
-					{
-						NavPathParam = navigationPath,
-						AssociatedTabInstance = this
-					},
-					new SuppressNavigationTransitionInfo());
+			var targetPath = navArgs?.IsSearchResultPage == true ? navArgs.SearchPathParam : navArgs?.NavPathParam ?? navigationPath;
+			var feedbackGeneration = BeginNavigationFeedbackForPath(targetPath);
+			var navigationArguments = navArgs is not null && navArgs.AssociatedTabInstance is not null
+				? navArgs
+				: new NavigationArguments()
+				{
+					NavPathParam = navigationPath,
+					AssociatedTabInstance = this
+				};
+			var navigated = false;
+
+			try
+			{
+				if (sourcePageType is null && !string.IsNullOrEmpty(navigationPath))
+					sourcePageType = InstanceViewModel.FolderSettings.GetLayoutType(navigationPath);
+
+				shellViewModel.FilesAndFoldersFilter = null;
+				navigated = ItemDisplayFrame.Navigate(sourcePageType, navigationArguments, new SuppressNavigationTransitionInfo());
+			}
+			finally
+			{
+				if (!navigated)
+					EndNavigationFeedback(feedbackGeneration);
 			}
 
 			ToolbarViewModel.PathControlDisplayText = shellViewModel.WorkingDirectory;

@@ -23,6 +23,17 @@ namespace Files.App.Views.Shells
 		protected override Frame ItemDisplay
 			=> ItemDisplayFrame;
 
+		private BaseShellPage? navigationFeedbackHost;
+
+		protected override BaseShellPage NavigationFeedbackHost
+		{
+			get
+			{
+				navigationFeedbackHost ??= this.FindAscendant<ColumnsLayoutPage>()?.ParentShellPageInstance as BaseShellPage;
+				return navigationFeedbackHost ?? this;
+			}
+		}
+
 		private ColumnParam? _ColumnParams;
 		public ColumnParam? ColumnParams
 		{
@@ -196,25 +207,25 @@ namespace Files.App.Views.Shells
 				if (sourcePageType is null)
 					sourcePageType = InstanceViewModel.FolderSettings.GetLayoutType(navigationPath);
 
-				if (navArgs is not null && navArgs.AssociatedTabInstance is not null)
-				{
-					ItemDisplayFrame.Navigate(
-						sourcePageType,
-						navArgs,
-						new SuppressNavigationTransitionInfo());
-				}
-				else
-				{
-					var newNavArgs = new NavigationArguments()
+				var targetPath = navArgs?.IsSearchResultPage == true ? navArgs.SearchPathParam : navArgs?.NavPathParam ?? navigationPath;
+				var feedbackGeneration = BeginNavigationFeedbackForPath(targetPath);
+				var navigationArguments = navArgs is not null && navArgs.AssociatedTabInstance is not null
+					? navArgs
+					: new NavigationArguments()
 					{
 						NavPathParam = navigationPath,
 						AssociatedTabInstance = this
 					};
+				var navigated = false;
 
-					ItemDisplayFrame.Navigate(
-						sourcePageType,
-						newNavArgs,
-						new SuppressNavigationTransitionInfo());
+				try
+				{
+					navigated = ItemDisplayFrame.Navigate(sourcePageType, navigationArguments, new SuppressNavigationTransitionInfo());
+				}
+				finally
+				{
+					if (!navigated)
+						EndNavigationFeedback(feedbackGeneration);
 				}
 			}
 		}

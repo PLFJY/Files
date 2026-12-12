@@ -4,6 +4,7 @@
 using CommunityToolkit.WinUI;
 using Files.App.Controls;
 using Files.App.ViewModels.Layouts;
+using Files.App.Views.Shells;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Navigation;
@@ -485,26 +486,41 @@ namespace Files.App.Views.Layouts
 			}
 			else
 			{
+				var feedbackGeneration = lastCommonItemIndex + 1 < destComponents.Count
+					? (ParentShellPageInstance as BaseShellPage)?.BeginNavigationFeedbackForPath(destPath) ?? 0
+					: 0;
 				DismissOtherBlades(relativeIndex);
+				var navigationSucceeded = false;
 
-				for (int ii = lastCommonItemIndex + 1; ii < destComponents.Count; ii++)
+				try
 				{
-					var (frame, newblade) = CreateAndAddNewBlade();
-
-					var columnParam = new ColumnParam
+					for (int ii = lastCommonItemIndex + 1; ii < destComponents.Count; ii++)
 					{
-						Column = ColumnHost.ActiveBlades.IndexOf(newblade),
-						NavPathParam = destComponents[ii].Path
-					};
+						var (frame, newblade) = CreateAndAddNewBlade();
 
-					if (navArgs is not null)
-					{
-						columnParam.IsSearchResultPage = navArgs.IsSearchResultPage;
-						columnParam.SearchQuery = navArgs.SearchQuery;
-						columnParam.SearchPathParam = navArgs.SearchPathParam;
+						var columnParam = new ColumnParam
+						{
+							Column = ColumnHost.ActiveBlades.IndexOf(newblade),
+							NavPathParam = destComponents[ii].Path
+						};
+
+						if (navArgs is not null)
+						{
+							columnParam.IsSearchResultPage = navArgs.IsSearchResultPage;
+							columnParam.SearchQuery = navArgs.SearchQuery;
+							columnParam.SearchPathParam = navArgs.SearchPathParam;
+						}
+
+						if (!frame.Navigate(typeof(ColumnShellPage), columnParam))
+							break;
+
+						navigationSucceeded = true;
 					}
-
-					frame.Navigate(typeof(ColumnShellPage), columnParam);
+				}
+				finally
+				{
+					if (!navigationSucceeded)
+						(ParentShellPageInstance as BaseShellPage)?.EndNavigationFeedback(feedbackGeneration);
 				}
 			}
 		}

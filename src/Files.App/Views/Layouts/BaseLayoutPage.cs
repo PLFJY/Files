@@ -557,7 +557,7 @@ namespace Files.App.Views.Layouts
 				{
 					BeginNavigationMotion(shellViewModel);
 					if (parentShellPage is BaseShellPage baseShellPage)
-						navigationFeedbackGeneration = baseShellPage.BeginNavigationFeedback();
+						navigationFeedbackGeneration = baseShellPage.NavigationFeedbackGeneration;
 				}
 
 				await shellViewModel.SetWorkingDirectoryAsync(navigationPath);
