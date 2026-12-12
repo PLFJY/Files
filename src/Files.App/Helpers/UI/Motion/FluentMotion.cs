@@ -11,12 +11,18 @@ namespace Files.App.Helpers.UI.Motion
 {
 	internal static class FluentMotion
 	{
+		public const int TabSwitchDurationMilliseconds = 120;
+		public const int DirectoryNavigationDurationMilliseconds = 167;
+		public const int SpecialPageTransitionDurationMilliseconds = 167;
+		public const float DirectoryNavigationOffset = 6f;
+		public const float SpecialPageTransitionOffset = 6f;
+
 		private const float StartOpacity = 0.65f;
 
 		public static bool IsEnabled
 			=> Ioc.Default.GetRequiredService<IAppearanceSettingsService>().ExperimentalMotion && new UISettings().AnimationsEnabled;
 
-		public static void FadeContent(UIElement element, int durationMilliseconds = 167, float startOpacity = StartOpacity, float horizontalOffset = 0f)
+		public static void FadeContent(UIElement element, int durationMilliseconds, float startOpacity = StartOpacity, float horizontalOffset = 0f)
 		{
 			if (!IsEnabled || element is not FrameworkElement { IsLoaded: true })
 				return;

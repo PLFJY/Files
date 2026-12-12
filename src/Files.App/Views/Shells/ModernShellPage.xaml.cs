@@ -164,7 +164,10 @@ namespace Files.App.Views.Shells
 			if (generation == displayNavigationGeneration)
 			{
 				if (ItemDisplayFrame.Content is HomePage or SettingsPage or ReleaseNotesPage)
-					FluentMotion.FadeContent(ItemDisplayFrame, 167, horizontalOffset: 6f);
+					FluentMotion.FadeContent(
+						ItemDisplayFrame,
+						FluentMotion.SpecialPageTransitionDurationMilliseconds,
+						horizontalOffset: FluentMotion.SpecialPageTransitionOffset);
 				else
 					FluentMotion.Cancel(ItemDisplayFrame);
 			}

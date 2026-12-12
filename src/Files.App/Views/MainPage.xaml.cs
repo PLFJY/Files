@@ -541,7 +541,7 @@ namespace Files.App.Views
 					ReferenceEquals(ViewModel.SelectedTabItem, selectedTab) &&
 					ReferenceEquals(PageContent.Content, selectedTab.ContentFrame) &&
 					IsTabContentReady(selectedTab))
-					FluentMotion.FadeContent(PageContent, 120);
+					FluentMotion.FadeContent(PageContent, FluentMotion.TabSwitchDurationMilliseconds);
 			});
 		}
 

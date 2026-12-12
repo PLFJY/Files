@@ -698,7 +698,10 @@ namespace Files.App.Views.Layouts
 
 			motionPending = false;
 			EndNavigationMotion();
-			FluentMotion.FadeContent(this, 167, horizontalOffset: 6f);
+			FluentMotion.FadeContent(
+				this,
+				FluentMotion.DirectoryNavigationDurationMilliseconds,
+				horizontalOffset: FluentMotion.DirectoryNavigationOffset);
 		}
 
 		private void OnContextRequestedForPlacement(UIElement sender, ContextRequestedEventArgs e)
