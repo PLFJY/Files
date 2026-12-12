@@ -539,10 +539,15 @@ namespace Files.App.Views
 			{
 				if (generation == _tabMotionGeneration &&
 					ReferenceEquals(ViewModel.SelectedTabItem, selectedTab) &&
-					ReferenceEquals(PageContent.Content, selectedTab.ContentFrame))
+					ReferenceEquals(PageContent.Content, selectedTab.ContentFrame) &&
+					IsTabContentReady(selectedTab))
 					FluentMotion.FadeContent(PageContent, 120);
 			});
 		}
+
+		private static bool IsTabContentReady(TabBarItem tabItem)
+			=> tabItem.ContentFrame?.Content is IShellPanesPage panePage &&
+				panePage.GetPanes().All(shellPage => shellPage.ShellViewModel is { IsLoadingItems: false });
 
 		private void HandleSidebarTabChange()
 		{
