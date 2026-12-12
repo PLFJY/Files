@@ -4,6 +4,7 @@
 using CommunityToolkit.WinUI;
 using Files.App.Controls;
 using Files.App.Helpers.ContextFlyouts;
+using Files.App.Helpers.UI.Motion;
 using Files.App.UserControls.Menus;
 using Files.App.ViewModels.Layouts;
 using Microsoft.UI.Xaml;
@@ -13,6 +14,7 @@ using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using System.Collections.Specialized;
 using System.IO;
 using System.Runtime.CompilerServices;
 using Windows.ApplicationModel.DataTransfer;
@@ -69,6 +71,8 @@ namespace Files.App.Views.Layouts
 		private bool shiftPressed;
 		private bool itemDragging;
 		private bool isDisposed;
+		private ShellViewModel? motionShellViewModel;
+		private bool motionPending;
 
 		protected bool isDraggingSelectionRectangle;
 
@@ -579,6 +583,9 @@ namespace Files.App.Views.Layouts
 					!parentShellPage.InstanceViewModel.IsPageTypeLibrary)
 					folderSettings.DirectoryGroupOption = GroupOption.None;
 
+				if (!args.IsLayoutSwitch && previousDir != workingDir && FluentMotion.IsEnabled)
+					BeginNavigationMotion(shellViewModel);
+
 				if (!args.IsLayoutSwitch || previousDir != workingDir)
 					shellViewModel.RefreshItems(previousDir, SetSelectedItemsOnNavigation);
 				else
@@ -639,6 +646,59 @@ namespace Files.App.Views.Layouts
 			// the built-in flyout handling. The menus open at the captured point once built.
 			contextRequestedHandler = OnContextRequestedForPlacement;
 			AddHandler(UIElement.ContextRequestedEvent, contextRequestedHandler, true);
+		}
+
+		protected override void OnNavigatedFrom(NavigationEventArgs e)
+		{
+			EndNavigationMotion();
+			FluentMotion.Cancel(this);
+			base.OnNavigatedFrom(e);
+		}
+
+		private void BeginNavigationMotion(ShellViewModel shellViewModel)
+		{
+			EndNavigationMotion();
+			motionShellViewModel = shellViewModel;
+			motionPending = true;
+			shellViewModel.FilesAndFolders.CollectionChanged += FilesAndFolders_CollectionChanged;
+			shellViewModel.ItemLoadStatusChanged += MotionShellViewModel_ItemLoadStatusChanged;
+		}
+
+		private void EndNavigationMotion()
+		{
+			if (motionShellViewModel is { } shellViewModel)
+			{
+				shellViewModel.FilesAndFolders.CollectionChanged -= FilesAndFolders_CollectionChanged;
+				shellViewModel.ItemLoadStatusChanged -= MotionShellViewModel_ItemLoadStatusChanged;
+			}
+
+			motionShellViewModel = null;
+			motionPending = false;
+		}
+
+		private void FilesAndFolders_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+		{
+			if (!motionPending || motionShellViewModel?.FilesAndFolders.Count == 0)
+				return;
+
+			DispatcherQueue.TryEnqueue(PlayNavigationMotion);
+		}
+
+		private void MotionShellViewModel_ItemLoadStatusChanged(object? sender, ItemLoadStatusChangedEventArgs e)
+		{
+			if (motionPending && e.Status == ItemLoadStatusChangedEventArgs.ItemLoadStatus.Complete &&
+				motionShellViewModel?.FilesAndFolders.Count == 0)
+				DispatcherQueue.TryEnqueue(PlayNavigationMotion);
+		}
+
+		private void PlayNavigationMotion()
+		{
+			if (!motionPending)
+				return;
+
+			motionPending = false;
+			EndNavigationMotion();
+			FluentMotion.FadeContent(this, 167, horizontalOffset: 6f);
 		}
 
 		private void OnContextRequestedForPlacement(UIElement sender, ContextRequestedEventArgs e)
